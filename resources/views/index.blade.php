@@ -39,14 +39,12 @@
         </form>
     </div>
 
-    <!-- STATUS MESSAGE -->
     @if(session('status'))
         <div class="mb-8 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-5 py-3 rounded-xl text-sm">
             {{ session('status') }}
         </div>
     @endif
 
-    <!-- ADD SITE -->
     <div class="bg-[#161b2a] border border-white/10 rounded-2xl p-8 mb-12">
         <h2 class="font-bold mb-6 flex items-center gap-2">
             <i class="fa-solid fa-plus text-purple-400"></i>
@@ -77,7 +75,6 @@
         </form>
     </div>
 
-    <!-- SITES -->
     <div class="grid md:grid-cols-2 gap-6">
         @forelse($sites as $site)
             <div class="bg-[#161b2a] border border-white/10 rounded-2xl p-6 flex flex-col justify-between">
@@ -119,7 +116,6 @@
         @endforelse
     </div>
 
-    <!-- FOOTER -->
     <footer class="mt-20 text-center text-xs text-gray-500 uppercase tracking-widest">
         Auto-refresh elke 5 minuten
     </footer>
@@ -127,3 +123,11 @@
 </div>
 </body>
 </html>
+<script>
+    setInterval(() => {
+        fetch("{{ route('recheckAll') }}", {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+        }).then(() => window.location.reload());
+    }, 60000);
+</script>

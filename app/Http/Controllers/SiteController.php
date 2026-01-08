@@ -4,13 +4,13 @@ namespace App\Http\Controllers;
 use App\Models\Site;
 use App\Services\PingService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 
 class SiteController extends Controller
 {
     public function index()
     {
         $sites = Site::latest()->get();
-        // Geen 'sites.' ervoor, want het staat niet in een submap
         return view('index', compact('sites'));
     }
 
@@ -30,22 +30,47 @@ class SiteController extends Controller
             'last_checked_at' => now(),
         ]);
 
-        // We sturen de gebruiker terug naar de 'sites.index' route
         return redirect()->route('index')->with('status', 'Site toegevoegd!');
     }
 
-    public function recheckAll(PingService $pingService)
-    {
+    public function recheckAll(PingService $pingService) {
         $sites = Site::all();
 
         foreach ($sites as $site) {
             $result = $pingService->check($site->url);
+            $newStatus = $result['online'];
+
+            if ($site->is_online !== $newStatus) {
+                $this->sendDiscordMessage($site, $newStatus);
+            }
+
             $site->update([
-                'is_online' => $result['online'],
+                'is_online' => $newStatus,
                 'last_checked_at' => now()
             ]);
         }
+        return redirect()->back();
+    }
 
-        return redirect()->route('index')->with('status', 'Alle sites zijn opnieuw gecontroleerd!');
+    protected function sendDiscordMessage($site, $isOnline)
+    {
+        $webhookUrl = env('DISCORD_WEBHOOK_URL');
+
+        if (!$webhookUrl) {
+            \Log::error("Discord Webhook URL niet gevonden in .env");
+            return;
+        }
+
+        Http::post($webhookUrl, [
+            'embeds' => [[
+                'title' => "Status Update: {$site->name}",
+                'description' => $isOnline ? "✅ **WEER ONLINE**" : "🚨 **OFFLINE GEGAAN**",
+                'color' => $isOnline ? 3066993 : 15158332,
+                'fields' => [
+                    ['name' => 'URL', 'value' => $site->url]
+                ],
+                'timestamp' => now()->toIso8601String()
+            ]]
+        ]);
     }
 }
